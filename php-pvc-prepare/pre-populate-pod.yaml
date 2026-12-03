@@ -1,0 +1,52 @@
+apiVersion: batch/v1 
+kind: Job 
+metadata:
+  name: prepare-php-pvc
+  namespace: blog 
+spec:
+  template:
+    spec:
+      restartPolicy: Never 
+      containers:
+        - name: prepare-container
+          imagePullPolicy: Always
+          image: ghcr.io/xfilipwozniakx/php-code-builder:0.2.0
+          env: 
+
+            # PAT needed as env var for container to do its thing 
+            - name: PAT 
+              valueFrom: 
+                secretKeyRef:
+                  key: PAT
+                  name: pat-for-builder
+                  optional: false
+            # age private key necessairly for php-code decryption
+            - name: AGE_ENCRYPTION_PRIVATE
+              valueFrom: 
+                secretKeyRef:
+                  key: AGE_ENCRYPTION_PRIVATE
+                  name: age-php-code 
+                  optional: false 
+
+            - name: RUN_DATE 
+              value: PIPELINE_DATE
+            - name: SHA256_COMMIT 
+              value: SHA256_EDIT
+            - name: REPO_LINK 
+              value: "https://github.com/xFilipWozniakx/blog-php-code.git" 
+            
+
+          volumeMounts:
+            - name: shared-files 
+              mountPath: /tmp/shared-files
+            - name: logs 
+              mountPath: /var/log/builder-run
+
+      volumes:
+        - name: shared-files  
+          persistentVolumeClaim:
+            claimName: CHANGE_BY_PIPELINE
+        - name: logs 
+          persistentVolumeClaim:
+            claimName: logs-pvc
+

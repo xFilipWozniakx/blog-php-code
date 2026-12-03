@@ -1,0 +1,7 @@
+#!/bin/bash 
+if docker build -t ghcr.io/xfilipwozniakx/php-code-builder:0.2.0 . ;then 
+    docker push ghcr.io/xfilipwozniakx/php-code-builder:0.2.0 
+else 
+  echo "something wrong with building"
+fi
+

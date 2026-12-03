@@ -1,0 +1,65 @@
+#!/bin/bash
+
+# Its one big mess for now, i need to get whole logging situation fixed, and then find out whats wrong with encrypting / decrypting blog
+
+# ENV VARS FROM WORKFLOW:
+# - "$SHA256_COMMIT"
+# - "${SHARED_FILES}"
+# - "${AGE_ENCRYPTION_PRIVATE}"
+# - "$RUN_DATE"
+
+[[ -z "${SHA256_COMMIT}" ]] && echo "SHA256_COMMIT not set" && exit 1 || echo "${SHA256_COMMIT} set properly"
+[[ -z "${RUN_DATE}" ]] && echo "RUN_DATE not set" && exit 1 || echo "${RUN_DATE} set properly"
+[[ -z "${AGE_ENCRYPTION_PRIVATE}" ]] && echo "AGE_ENCRYPTION_PRIVATE not set" && exit 1 || echo "AGE_ENCRYPTION_PRIVATE set properly"
+[[ -z "${SHARED_FILES}" ]] && echo "SHARED_FILES not set " && exit 1 || echo "SHARED_FILES set up to ${SHARED_FILES}"
+[[ -z "${REPO_LINK}" ]] && echo "REPO_LINK not set" && exit 1
+
+LOGS_PATH="/var/log/builder-run/RUN-${SHA256_COMMIT}-${RUN_DATE}"
+LOGS_PATH_EXECUTED="$LOGS_PATH/execution.log"
+
+PHP_CODE_ENCRYPTED="/tmp/php-code-encrypted"
+PHP_CODE="/tmp/php-code"
+
+mkdir -p "$LOGS_PATH" && touch "$LOGS_PATH_EXECUTED" || {
+  echo 'could not create logs dir/file'
+  exit 1
+}
+
+exec > >(tee -a "$LOGS_PATH_EXECUTED") 2>&1
+
+mkdir -p "$PHP_CODE" "$PHP_CODE_ENCRYPTED" || {
+  echo "could not create temp dirs" && exit 1
+}
+git clone --depth=1 "${REPO_LINK}" "$PHP_CODE_ENCRYPTED" || {
+  echo "GIT CLONE ERROR $?"
+  exit 1
+}
+
+if ! printf '%s' "$AGE_ENCRYPTION_PRIVATE" | age -d -i /dev/stdin -o "$PHP_CODE_ENCRYPTED/blog/blog.tar.gz" "$PHP_CODE_ENCRYPTED/blog/blog.tar.gz.age"; then
+  echo "archive blog.tar.gz could not be decrypted" && exit 1
+fi
+
+if (cd "$PHP_CODE_ENCRYPTED/blog" && sha256sum -c blog.sum); then
+  if tar -xzf "$PHP_CODE_ENCRYPTED/blog/blog.tar.gz" -C "$PHP_CODE"; then
+    echo "unpacking blog.tar.gz successful"
+  else
+    echo "untaring not successful" && exit 1
+  fi
+
+  if [[ -d "/tmp/${SHARED_FILES}" ]]; then
+    cp -r "$PHP_CODE/." "/tmp/${SHARED_FILES}" || {
+      echo "coping app files went wrong"
+      exit 1
+    }
+    chown 10001:65532 "/tmp/${SHARED_FILES}"/* && chmod 0440 "/tmp/${SHARED_FILES}"/* || {
+      echo "setting permissions failed"
+      exit 1
+    }
+  else
+    echo "/tmp/${SHARED_FILES} is not present"
+    exit 1
+  fi
+else
+  echo "something is wrong with archive, sha256sum didnt match"
+  exit 1
+fi

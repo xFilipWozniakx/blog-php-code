@@ -1,0 +1,343 @@
+name: whole process pvc swaping
+
+on:
+  workflow_dispatch:
+
+jobs:
+  create_manifest:
+    name: create pvc on cluster
+    runs-on: [blog-ephemeral-runners]
+    container: ubuntu:24.04
+    defaults:
+      run:
+        shell: bash
+    outputs:
+      LATEST_COMMIT: ${{ steps.commit.outputs.LAT_COMMIT }}
+      DATE: ${{ steps.create.outputs.date }}
+      FILE_NAME_HASH: ${{ steps.create.outputs.FILE_NAME_HASH }}
+      FILE_NAME: ${{ steps.create.outputs.FILE_NAME }}
+
+    steps:
+      - name: install deps
+        run: |
+          apt update && apt install -y git
+
+      - name: prepare bot for pushing
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config --global --add safe.directory "/__w/blog-php-code/blog-php-code"
+
+      - uses: actions/checkout@v7
+
+      - name: prepare modified pvc manifest
+        id: create
+        run: |
+
+          # exports for that step
+          FILE="$GITHUB_WORKSPACE/php-pvc-prepare/php-code-pvc-template.yaml"
+          FILE_NAME_HASH="${GITHUB_SHA:0:7}"
+          echo "FILE_NAME_HASH=$FILE_NAME_HASH" >> "$GITHUB_OUTPUT"
+
+          FILE_NAME="php-code-pvc-$FILE_NAME_HASH"
+          echo "FILE_NAME=$FILE_NAME" >> "$GITHUB_OUTPUT"
+
+          PVC="$GITHUB_WORKSPACE/php-pvc-prepare/pvc-history/$FILE_NAME.yaml"
+          echo "PVC=$PVC" >> "$GITHUB_ENV"
+          
+
+          # used later on to create logs in pre-populate container
+          date=$(date +%d-%m-%Y.%H-%M) && echo "date=$date" >> "$GITHUB_ENV"
+          echo "date=$date" >> "$GITHUB_OUTPUT"
+
+          # edit new pvc manifest
+          sed -e "s|name: php-pvc|name: $FILE_NAME|" -e "s|date-to-overwrite|$date|" "$FILE" > "$PVC"
+
+      - name: push into repo
+        id: commit
+        run: |
+          cd "$GITHUB_WORKSPACE"
+          git add "$PVC"
+          git commit -m "new pvc for php-code: $( basename -s .yaml "$PVC" ) date: $date"
+          git push
+          LAT_COM_HASH=$(git log --oneline -n 1 | awk -F' ' '{print $1}')
+          echo "LAT_COMMIT=$LAT_COM_HASH" >> "$GITHUB_OUTPUT"
+
+  apply_on_k3s:
+    name: apply to cluster
+    env:
+      LATEST_COMMIT: ${{ needs.create_manifest.outputs.LATEST_COMMIT }}
+      DATE: ${{ needs.create_manifest.outputs.DATE }}
+      FILE_NAME_HASH: ${{ needs.create_manifest.outputs.FILE_NAME_HASH }}
+      FILE_NAME: ${{ needs.create_manifest.outputs.FILE_NAME }}
+
+    runs-on: [blog-ephemeral-runners]
+    container: ubuntu:24.04
+    needs: create_manifest
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: install deps
+        run: |
+          apt update && apt install -y tree curl git python3 python3.12-venv python3-pip
+
+      - name: install kubectl
+        run: |
+          curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"   # kubectl binary
+          install -o root -g root -m 0755 kubectl /usr/local/bin/kubectl
+
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          path: blog
+
+      - name: git config
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config --global --add safe.directory /__w/blog/blog-php-code/blog-php-code && git config --global --add safe.directory /__w/k3s/k3s-flux/k3s-flux
+
+      - name: check ref
+        run: |
+          # checking if repo has the same commit hash, if not pull
+          cd "$GITHUB_WORKSPACE/blog"
+          echo "-----------------------"
+          echo "current commit: $(git log --oneline -n 1 | awk -F' ' '{print $1}')"
+          echo "commit from last step: $LATEST_COMMIT"
+          echo "-----------------------"
+
+          if [[ "$(git log --oneline -n 1 | awk -F' ' '{print $1}')" == "$LATEST_COMMIT" ]]; then
+              echo "The same commit continue"
+          else
+              git pull
+          fi
+          if [[ "$(git log --oneline -n 1 | awk -F' ' '{print $1}')" == "$LATEST_COMMIT" ]]; then
+              echo "The same commit continue"
+          else
+              echo "Something wrong with pulling changes" && exit 1 
+          fi
+
+      - name: create config
+        run: |
+          mkdir -p "$RUNNER_TEMP/.kube"
+          printf '%s' "${{ secrets.KUBE_CFG }}" | base64 -d > "$RUNNER_TEMP/.kube/config"
+          KUBE_CONFIG="$RUNNER_TEMP/.kube/config"
+          echo "KUBE_CONFIG=$KUBE_CONFIG" >> "$GITHUB_ENV"
+          chmod 0600 "$KUBE_CONFIG"
+          # i should add service extra service account to only deal with blog namespaceear
+
+      - name: showcast old pvc which will be backed up and deleted
+        run: |
+
+          old_pvc_name=$(kubectl --kubeconfig="$KUBE_CONFIG" get deployments.apps www-server-blog -o jsonpath='{.spec.template.spec.volumes[?(@.name=="shared-files")].persistentVolumeClaim.claimName}')
+          echo "-----------------"
+          echo "PVC to be backed up:"
+          kubectl --kubeconfig="$KUBE_CONFIG" describe pvc "$old_pvc_name"
+          echo "-----------------"
+
+          echo "old_pvc_name=$old_pvc_name" >> "$GITHUB_ENV"
+
+      - name: apply new pvc to cluster
+        run: |
+
+          PVC_DIR="$GITHUB_WORKSPACE/blog/php-pvc-prepare/pvc-history"
+          PVC=$(find "$PVC_DIR" -iname "$FILE_NAME.yaml")
+          
+          echo '----------------'
+          echo "$PVC"
+          echo '----------------' 
+          
+          
+
+          if [[ -z "$PVC" ]];then 
+              echo "MANIFEST FILE NOT FOUND" && exit 1 
+          elif [[ $( echo "$PVC" | wc -l) -ne 1 ]]; then 
+              echo "MORE THAN ONE MANIFEST FILE FOUND" && exit 1 
+          fi 
+
+          echo "PVC=$PVC" >> "$GITHUB_ENV"
+
+          kubectl --kubeconfig="$KUBE_CONFIG" apply -f "$PVC"
+
+      - name: make sure new pvc is there and is ready for pre-populating and prepare pre-populate manifest
+        id: prepare
+        run: |
+
+          STATUS="$(kubectl --kubeconfig="$KUBE_CONFIG" get -f "$PVC" -o jsonpath='{.status.phase}')"
+
+          echo "--------------"
+          echo "$PVC"
+          echo "--------------"
+          echo "$STATUS"
+          echo "--------------"
+          echo "$FILE_NAME_HASH"
+          echo "--------------"
+          echo "$DATE"
+          echo "--------------"
+
+          if [[ "${STATUS}" == "Pending" ]];then
+              # ill need to apply pre-populate script onto the cluster
+              PRE_POP="$GITHUB_WORKSPACE/blog/php-pvc-prepare/pre-populate-pod.yaml"
+              PRE_POP_OUTPUT="$GITHUB_WORKSPACE/blog/php-pvc-prepare/pre-populate-manifests/pre-populate-pod.yaml"
+              PVC_NAME="$(basename -s .yaml "$PVC")"
+              echo "PVC_NAME=$PVC_NAME" >> "$GITHUB_ENV"
+
+              sed -e "s|CHANGE_BY_PIPELINE|$PVC_NAME|" -e "s|PIPELINE_DATE|$DATE|" -e "s|SHA256_EDIT|$FILE_NAME_HASH|" "$PRE_POP" > "$PRE_POP_OUTPUT"
+              echo "PRE_POP_OUTPUT=$PRE_POP_OUTPUT" >> "$GITHUB_ENV"
+              echo "required=true" >> "$GITHUB_OUTPUT"
+          else
+              echo "required=false" >> "$GITHUB_OUTPUT"
+              echo "PVC NOT PENDING FOR FUTURE STEPS" && exit 1 
+          fi
+
+      - name: push pre-populate-pod-manifest into repo
+        if: steps.prepare.outputs.required == 'true'
+        run: |
+
+          cd "$GITHUB_WORKSPACE/blog/php-pvc-prepare/pre-populate-manifests"
+          git add "$PRE_POP_OUTPUT" && git commit -m "adding pre-populate-pod manifests to blog-php" && git push
+
+      - name: apply pre-pop pod and check if newly populated pvc is released and ready to be swaped
+        if: steps.prepare.outputs.required == 'true'
+        run: |
+          echo "PVC which is being filled up: $PVC_NAME"
+
+          kubectl --kubeconfig="$KUBE_CONFIG" apply -f "$PRE_POP_OUTPUT"
+
+          sec=0
+          max_time=60
+          while true; do
+              SUCCESSED=$(kubectl --kubeconfig="$KUBE_CONFIG" get jobs -o jsonpath='{.items[?(@.metadata.name=="prepare-php-pvc")].status.succeeded}')
+          if [[ "${SUCCESSED:-0}" -gt 0 ]]; then
+              kubectl --kubeconfig="$KUBE_CONFIG" delete -f "$PRE_POP_OUTPUT"
+              break
+          else
+              echo "Occurention: $(( sec += 1 ))"
+              sleep 1
+              if [[ "$sec" -gt "$max_time" ]];then
+
+                # if job was unsuccessful, delete both job and new pvc from cluster.
+                kubectl --kubeconfig="$KUBE_CONFIG" delete -f "$PRE_POP_OUTPUT"
+                kubectl --kubeconfig="$KUBE_CONFIG" delete -f "$PVC"
+                echo "waiting time exceeded $max_time" && exit 1
+              fi
+          fi
+          done
+
+      - uses: actions/checkout@v7
+        with:
+          repository: xFilipWozniakx/k3s-flux
+          ref: main
+          path: k3s
+          token: ${{ secrets.READ_WRITE_K3S_PAT }}
+
+      - name: edit main deployment
+        run: |
+          deplo="$GITHUB_WORKSPACE/k3s/apps/staging/blog/deployment.yaml"
+
+          sed -i -E "s|php-code-pvc-[a-zA-Z0-9]{7}|$PVC_NAME|" "$deplo"
+
+          cd "$GITHUB_WORKSPACE/k3s"
+          git add "$deplo" && git commit -m "updated pvc for php-blog-code: $PVC_NAME, date: $DATE" && git push || {
+          echo "cannot push new pvc to k3s-flux"
+          exit 1
+          }
+
+      - name: perform rollout
+        run: |
+          kubectl --kubeconfig="$KUBE_CONFIG" rollout restart deployment www-server-blog
+          sleep 5
+
+      - name: confirm that new pvc is working correctly
+        id: health_check
+        run: |
+
+          sec=0
+          while true; do
+              new_pvc=$(kubectl --kubeconfig="$KUBE_CONFIG" get deployments.apps www-server-blog -o jsonpath='{.spec.template.spec.volumes[?(@.name=="shared-files")].persistentVolumeClaim.claimName}')
+              if [[ "$new_pvc" == "$PVC_NAME" ]]; then
+
+                  available=$(kubectl --kubeconfig="$KUBE_CONFIG" get deployments.apps www-server-blog -o jsonpath='{.status.availableReplicas}')
+                  updated=$(kubectl --kubeconfig="$KUBE_CONFIG" get deployments.apps www-server-blog -o jsonpath='{.status.updatedReplicas}')
+                  wanted=$(kubectl --kubeconfig="$KUBE_CONFIG" get deployments.apps www-server-blog -o jsonpath='{.status.replicas}')
+
+                  if [[ -z "$available" || -z "$updated" || -z "$wanted" ]]; then 
+                      echo "something is wrong with receiving data about newly populated PVC"
+                      echo "workflow did not back up old pvc or delete it from cluster"
+                      exit 1 
+                  fi 
+                  if [[ "$wanted" == "$updated" && "$wanted" == "$available" ]]; then
+                      echo "new_pvc_check=true" >> "$GITHUB_OUTPUT"
+                      break
+                  else
+                      echo "available replicas & updated replicas doesnt match declared replicas ammount at deployment lvl"
+                      sleep 1
+                  fi
+              fi
+              (( sec += 1 )) && sleep 1 
+              if [[ "$sec" -gt 100 ]]; then 
+                  echo "loop timed out, new pvc never configured to its declared state" 
+                  echo "administrator will have to take a look into the cluster "
+                  exit 1 
+              fi 
+          done
+
+      - name: backup old pvc with its informational json
+        if: steps.health_check.outputs.new_pvc_check == 'true'
+        run: |
+
+          folder_name_date=$(kubectl --kubeconfig="$KUBE_CONFIG" get pvc "$old_pvc_name" -o jsonpath='{.metadata.labels.date_beggining}')
+
+          #folder_name="$GITHUB_WORKSPACE/blog/backups/$old_pvc_name-${folder_name_date%%.*}"
+          #mkdir -p "$folder_name" || echo "folder for backup not created"
+
+          #kubectl --kubeconfig="$KUBE_CONFIG" get pvc "$old_pvc_name" -o json > "$folder_name/description_output.json"
+
+          echo backup_dir="$old_pvc_name-${folder_name_date%%.*}" >> "$GITHUB_ENV"
+
+      - name: copy php-code from pvc into backup dir & archivise files and setup password for them
+        id: perform_backup
+        run: |
+
+          backup_php_manifest="$GITHUB_WORKSPACE/blog/php-pvc-prepare/php-code-backup.yaml"
+          backup_php_manifest_temp="$GITHUB_WORKSPACE/blog/php-pvc-prepare/php-code-backup-temp.yaml"
+
+          sed \
+              -e "s|CHANGE_BY_PIPELINE|$old_pvc_name|" \
+              -e "s|BACKUP-DIR|$backup_dir|" \
+              -e "s|MANIFEST_NAME|$old_pvc_name|" \
+              "${backup_php_manifest}" > "${backup_php_manifest_temp}" || echo "sed operations on ${backup_php_manifest_temp} failed"
+
+          kubectl --kubeconfig="$KUBE_CONFIG" apply -f "${backup_php_manifest_temp}"
+
+          sec=0
+          while true; do
+              SUCCESSED=$(kubectl --kubeconfig="$KUBE_CONFIG" get jobs \
+              -o jsonpath='{.items[?(@.metadata.name=="backup-php-pvc")].status.succeeded}')
+
+              if [[ "${SUCCESSED:-0}" -gt 0 ]]; then
+                  kubectl --kubeconfig="$KUBE_CONFIG" delete -f "${backup_php_manifest_temp}" && rm "${backup_php_manifest_temp}"
+                  echo "backup_performed=true" >> "$GITHUB_OUTPUT"
+                  break
+              else
+                  echo "Occurention: $(( sec += 1 ))"
+                  sleep 1
+                  if [[ "$sec" -gt 60 ]];then
+                    echo "waiting time exceeded 60s" && exit 1
+                  fi
+              fi
+          done
+
+      - name: delete old pvc resource from cluster && old manifest from repo
+        if: steps.perform_backup.outputs.backup_performed == 'true'
+        run: |
+          cd "$GITHUB_WORKSPACE/blog"
+          git pull
+          OLD_PVC="$GITHUB_WORKSPACE/blog/php-pvc-prepare/pvc-history/$old_pvc_name.yaml"
+          kubectl --kubeconfig="$KUBE_CONFIG" delete -f "$OLD_PVC"
+          rm "$OLD_PVC"
+
+          git add -u && git commit -m "backup and cleanup of $old_pvc_name performed" && git push
+

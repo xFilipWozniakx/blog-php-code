@@ -1,0 +1,49 @@
+#!/bin/bash
+# env vars to work with:
+# backup_dir
+# manifest_name
+
+# gitbot prep for pushing
+git config --global user.name "github-actions[bot]"
+git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+git config --global --add safe.directory "/tmp/operation"
+
+mkdir /tmp/operation
+git clone --depth=1 "${REPO_LINK}" "/tmp/operation"
+
+echo "----------------"
+echo "$backup_dir"
+echo "$manifest_name"
+echo "----------------"
+
+PATH_TO_BACKUP="/tmp/operation/backups/$backup_dir"
+PATH_TO_BACKUP_MINFO="$PATH_TO_BACKUP/manifests_informations"
+
+mkdir "$PATH_TO_BACKUP" || echo "folder name for backup could not be created"
+mkdir "$PATH_TO_BACKUP_MINFO" || echo "folder name for backup manifests_informations could not be created"
+cp -pr /tmp/${SHARED_FILES}/* "$PATH_TO_BACKUP" >"$PATH_TO_BACKUP/copy_log.txt" 2>&1 && cp -pr "/tmp/${SHARED_FILES}/."* "$PATH_TO_BACKUP" >"$PATH_TO_BACKUP/copy_._log.txt" 2>&1
+cp -pr /tmp/operation/php-pvc-prepare/pvc-history/${manifest_name}.yaml "$PATH_TO_BACKUP_MINFO" >"$PATH_TO_BACKUP/copy_log.txt" 2>&1
+date_end=$(date +%d-%m-%Y.%H-%M) sed "s|UP|$date_end|" "$PATH_TO_BACKUP_MINFO/${manifest_name}.yaml"
+
+# prepare encryption
+VENV_DIR="/tmp/venv"
+mkdir -p "$VENV_DIR" && python3 -m venv "$VENV_DIR"
+. "$VENV_DIR/bin/activate"
+python3 -m pip install --upgrade pip
+pip install cryptography
+
+# tar archive
+TAR_ARCHIVE="/tmp/operation/backups/$backup_dir.tar.gz"
+tar -czpf "$TAR_ARCHIVE" -C "$PATH_TO_BACKUP" . && rm -rf "$PATH_TO_BACKUP"
+
+# encrypt
+python3 "/root/backup-crypt.py" "encrypt" "$TAR_ARCHIVE" "$TAR_ARCHIVE.enc"
+
+if [[ $(stat "$TAR_ARCHIVE.enc") ]]; then
+  rm "$TAR_ARCHIVE" && echo "backup created successfuly"
+  cd "/tmp/operation/backups" && git add "$TAR_ARCHIVE.enc" && git add -u
+  git commit -m "backup $backup_dir and ecrypted"
+  git push
+else
+  echo "encryption process failed"
+fi

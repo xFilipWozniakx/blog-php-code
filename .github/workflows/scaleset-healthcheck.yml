@@ -1,0 +1,17 @@
+name: health check runner-scale-set 
+
+on:
+  workflow_dispatch:
+
+jobs:
+  check_out:
+    runs-on: [blog-ephemeral-runners]
+    container:
+      image: ubuntu:24.04 # should get lightweight images for those kind of jobs
+
+    steps:
+      - name: initial check 
+        run: |
+          ls -la 
+          cat /etc/os-release 
+

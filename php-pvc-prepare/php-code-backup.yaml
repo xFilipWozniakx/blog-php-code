@@ -1,0 +1,53 @@
+apiVersion: batch/v1 
+kind: Job 
+metadata:
+  name: backup-php-pvc
+  namespace: blog 
+spec:
+  template:
+    spec:
+      restartPolicy: Never 
+      containers:
+        - name: backup-container
+          image: ghcr.io/xfilipwozniakx/php-code-backup:0.2.0
+          # to be edited to ifNotPresent and version detection if ever will be updated 
+          imagePullPolicy: Always
+          env: 
+            # PAT needed as env var for container to do its thing 
+            - name: PAT 
+              valueFrom: 
+                secretKeyRef:
+                  key: PAT
+                  name: pat-for-builder
+                  optional: false
+              # for now uses the same pat as builder, theres no point in 
+              # in adding new one since they need the same permissions and 
+              # operate on the same repo 
+            
+            # edited by pipieline 
+            - name: backup_dir 
+              value: BACKUP-DIR  
+            - name: manifest_name
+              value: MANIFEST_NAME
+            # up to this point 
+
+            - name: AES_256_BACKUP 
+              valueFrom: 
+                secretKeyRef:
+                  name: aes-256-cgm-backup
+                  key: AES_256_BACKUP
+                  optional: false 
+
+            - name: REPO_LINK 
+              value: "https://github.com/xFilipWozniakx/blog-php-code.git" # private repo to hide php-code / whole pipeline lives there 
+            # optionally i can add shared-files env var but for now its irrelevant
+
+          volumeMounts:
+            - name: shared-files 
+              mountPath: /tmp/shared-files
+
+      volumes:
+        - name: shared-files  
+          persistentVolumeClaim:
+            claimName: CHANGE_BY_PIPELINE
+
