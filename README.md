@@ -39,6 +39,7 @@ php-pvc-prepare/      # Storage preparation and backup tooling
 - No plaintext secrets or credentials should be committed.
 
 ### TODO:
+- [ ] create dev pod to work on php code 
 - [ ] Implement a script to restore the application from an encrypted backup.
 - [ ] Build a dedicated runner image for this repository's Scale Set.
 - [ ] Update workflows to support automatic execution on push.
