@@ -2,6 +2,7 @@
 
 cd ./working-on && tar -czvf ../blog.tar.gz .
 sha256sum ../blog.tar.gz > ../blog.sum 
-rm -r ../working-on
+rm -r ../working-on && rm ../blog.tar.gz
 age -e  -r "$AGE_PUBLIC" -o ../blog.tar.gz.age ../blog.tar.gz 
+cd ../ && git add . && git commit -m "CODE UPDATE: $(date +%Y.%M.%D-%H:%M)" && git push 
 
