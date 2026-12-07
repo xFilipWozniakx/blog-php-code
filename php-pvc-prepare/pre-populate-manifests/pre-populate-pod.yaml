@@ -29,9 +29,9 @@ spec:
                   optional: false 
 
             - name: RUN_DATE 
-              value: 03-12-2026.14-10
+              value: 07-12-2026.18-20
             - name: SHA256_COMMIT 
-              value: 30fc910
+              value: 741144a
             - name: REPO_LINK 
               value: "https://github.com/xFilipWozniakx/blog-php-code.git" 
             
@@ -45,7 +45,7 @@ spec:
       volumes:
         - name: shared-files  
           persistentVolumeClaim:
-            claimName: php-code-pvc-30fc910
+            claimName: php-code-pvc-741144a
         - name: logs 
           persistentVolumeClaim:
             claimName: logs-pvc
