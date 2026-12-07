@@ -1,9 +1,18 @@
 #!/bin/bash 
-
 set -eo pipefail 
 
+if [[ "$#" -ne 1 ]]; then 
+    echo "Use with \$1 as commit message"
+    exit 1 
+else 
+    COMMIT_MESSAGE="$1"
+    # i could default it to some kind of date or hash commit but idk yet
+fi 
+
 cd ./working-on && tar -czvf ../blog.tar.gz .
-sha256sum ../blog.tar.gz > ../blog.sum 
-age -e -r "$AGE_PUBLIC" -o ../blog.tar.gz.age ../blog.tar.gz 
-rm -r ../working-on && rm ../blog.tar.gz
+cd ../ && sha256sum ./blog.tar.gz > ./blog.sum 
+age -e -r "$AGE_PUBLIC" -o "./blog.tar.gz.age" ./blog.tar.gz 
+rm -r ./working-on && rm ./blog.tar.gz
+git add -u . && git commit -m "$COMMIT_MESSAGE" && git push 
+exit 0 
 
