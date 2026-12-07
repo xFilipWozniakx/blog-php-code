@@ -1,0 +1,7 @@
+#!/bin/bash 
+
+cd ./working-on && tar -czvf ../blog.tar.gz .
+sha256sum ../blog.tar.gz > ../blog.sum 
+rm -r ./working-on
+
+
