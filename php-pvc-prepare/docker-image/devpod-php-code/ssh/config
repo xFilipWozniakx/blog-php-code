@@ -1,0 +1,19 @@
+Host github.com 
+    HostName github.com 
+    User git 
+    IdentityFile ~/.ssh/dotfiles-nopass.pub 
+    IdentitiesOnly yes 
+
+Host github-dotfiles
+    HostName github.com
+    User git
+    IdentityFile ~/.ssh/dotfiles-nopass.pub
+    IdentitiesOnly yes
+
+Host github-php-code
+    HostName github.com
+    User git
+    IdentityFile ~/.ssh/blog-php-code-devpod
+    IdentitiesOnly yes
+
+

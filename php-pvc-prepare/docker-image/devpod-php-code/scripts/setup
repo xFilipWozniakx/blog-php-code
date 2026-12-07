@@ -1,0 +1,11 @@
+#!/bin/bash
+
+/usr/local/bin/mise trust /workspaces/$DEVPOD_WORKSPACE_ID/mise.toml && /usr/local/bin/mise install
+
+# SSH FOLDER SETUP
+mkdir -p ~/.ssh && chmod 700 ~/.ssh
+cp ./ssh/config ~/.ssh && chmod 600 ~/.ssh/config
+cp ./ssh/dotfiles-nopass.pub ~/.ssh && chmod 644 ~/.ssh/dotfiles-nopass.pub
+cp ./ssh/blog-php-code-devpod.pub ~/.ssh && chmod 644 ~/.ssh/blog-php-code-devpod.pub
+ssh-keyscan github.com >>~/.ssh/known_hosts
+chmod 644 ~/.ssh/known_hosts

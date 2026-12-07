@@ -1,0 +1,18 @@
+#!/bin/bash
+
+## BLOG_REPO PREPARATIONS
+
+git clone git@github.com:xFilipWozniakx/blog-php-code.git "$BLOG_SPACE" 2>&1
+$HOME/.local/bin/mise trust "$BLOG_SPACE/mise.toml" 2>&1
+cd "$BLOG_SPACE" && $HOME/.local/bin/mise install 2>&1
+
+age -d -i "/run/secrets/blog-age-key" -o "$BLOG_SPACE/blog/blog.tar.gz" "$BLOG_SPACE/blog/blog.tar.gz.age" 2>&1
+if cd "$BLOG_SPACE/blog" && sha256sum -c blog.sum; then
+  echo "sha256sum checking went fine"
+  mkdir "$BLOG_SPACE/blog/working-on" && tar -xzf "$BLOG_SPACE/blog/blog.tar.gz" -C "$BLOG_SPACE/blog/working-on"
+  rm "$BLOG_SPACE/blog/blog.sum" && rm "$BLOG_SPACE/blog/blog.tar.gz" && rm "$BLOG_SPACE/blog/blog.tar.gz.age"
+  git remote set-url origin git@github-php-code:xFilipWozniakx/blog-php-code.git
+else
+  echo "sha256sum checking went wrong"
+  exit 1
+fi

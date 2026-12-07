@@ -1,0 +1,24 @@
+{
+  "build": {
+    "context": "..",
+    "dockerfile": "Dockerfile"
+  },
+  "features": {},
+  "containerEnv": {
+    "VISUAL": "nvim",
+    "EDITOR": "nvim",
+    "WAYLAND_DISPLAY": "${localEnv:WAYLAND_DISPLAY}",
+    "XDG_RUNTIME_DIR": "${localEnv:XDG_RUNTIME_DIR}",
+    "SDL_VIDEODRIVER": "wayland",
+  },
+  "remoteEnv": {
+    "BLOG_SPACE": "/home/vscode/blog-php-code",
+    "AGE_PUBLIC": "age1j8y2wcpf8pl8eqqcy2cq30df6xpg7xnvxz929yex5udl2vrepuuqntqn9k",
+  },
+  "mounts": [
+    "source=${localEnv:XDG_RUNTIME_DIR},target=${localEnv:XDG_RUNTIME_DIR},type=bind",
+    "source=${localEnv:HOME}/.ssh/ssh_keys/phpcode-age.agekey,target=/run/secrets/blog-age-key,type=bind,readonly"
+  ],
+  "postCreateCommand": "scripts/setup",
+  "postStartCommand":  "mise self-update -y",
+}
