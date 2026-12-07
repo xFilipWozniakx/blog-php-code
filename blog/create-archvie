@@ -4,6 +4,6 @@ set -eo pipefail
 
 cd ./working-on && tar -czvf ../blog.tar.gz .
 sha256sum ../blog.tar.gz > ../blog.sum 
-rm -r ../working-on && rm ../blog.tar.gz
 age -e -r "$AGE_PUBLIC" -o ../blog.tar.gz.age ../blog.tar.gz 
+rm -r ../working-on && rm ../blog.tar.gz
 
