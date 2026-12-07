@@ -8,6 +8,10 @@
 # - "${AGE_ENCRYPTION_PRIVATE}"
 # - "$RUN_DATE"
 
+# MUST HAVE IN blog dir:
+# blog.sum and blog.tar.gz.age
+# otherwise script will flip out
+
 [[ -z "${SHA256_COMMIT}" ]] && echo "SHA256_COMMIT not set" && exit 1 || echo "${SHA256_COMMIT} set properly"
 [[ -z "${RUN_DATE}" ]] && echo "RUN_DATE not set" && exit 1 || echo "${RUN_DATE} set properly"
 [[ -z "${AGE_ENCRYPTION_PRIVATE}" ]] && echo "AGE_ENCRYPTION_PRIVATE not set" && exit 1 || echo "AGE_ENCRYPTION_PRIVATE set properly"
