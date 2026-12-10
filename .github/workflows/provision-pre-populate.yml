@@ -130,15 +130,8 @@ jobs:
 
       - name: diagnostics
         run: | 
-          echo "Current context:"
-          kubectl --kubeconfig="$KUBE_CONFIG" config current-context
-
-          echo "Current namespace:"
-          kubectl --kubeconfig="$KUBE_CONFIG" config view --minify \
-            -o jsonpath='{.contexts[0].context.namespace}'
-
-          echo "Available deployments:"
-          kubectl --kubeconfig="$KUBE_CONFIG" get deployments.apps -A
+          echo "Current contexts:"
+          kubectl --kubeconfig="$KUBE_CONFIG" get-contexts 
 
       - name: showcast old pvc which will be backed up and deleted
         run: |
