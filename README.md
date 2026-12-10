@@ -40,6 +40,7 @@ php-pvc-prepare/      # Storage preparation and backup tooling
 
 ### TODO:
 - [x] create dev pod to work on php code 
+- [ ] migrate db from sqlite3 into cnpg
 - [ ] Implement a script to restore the application from an encrypted backup.
 - [ ] Build a dedicated runner image for this repository's Scale Set.
 - [ ] Update workflows to support automatic execution on push.

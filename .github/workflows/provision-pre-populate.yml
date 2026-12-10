@@ -206,6 +206,8 @@ jobs:
 
           kubectl --kubeconfig="$KUBE_CONFIG" apply -f "$PRE_POP_OUTPUT"
 
+
+          # i could make it better, instead of using get i could use watch. 
           sec=0
           max_time=60
           while true; do
@@ -254,6 +256,8 @@ jobs:
         id: health_check
         run: |
 
+
+          # i could use kube-api watch instead of get. 
           sec=0
           while true; do
               new_pvc=$(kubectl --kubeconfig="$KUBE_CONFIG" get deployments.apps www-server-blog -o jsonpath='{.spec.template.spec.volumes[?(@.name=="shared-files")].persistentVolumeClaim.claimName}')
@@ -289,11 +293,6 @@ jobs:
         run: |
 
           folder_name_date=$(kubectl --kubeconfig="$KUBE_CONFIG" get pvc "$old_pvc_name" -o jsonpath='{.metadata.labels.date_beggining}')
-
-          #folder_name="$GITHUB_WORKSPACE/blog/backups/$old_pvc_name-${folder_name_date%%.*}"
-          #mkdir -p "$folder_name" || echo "folder for backup not created"
-
-          #kubectl --kubeconfig="$KUBE_CONFIG" get pvc "$old_pvc_name" -o json > "$folder_name/description_output.json"
 
           echo backup_dir="$old_pvc_name-${folder_name_date%%.*}" >> "$GITHUB_ENV"
 
