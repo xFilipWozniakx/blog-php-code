@@ -70,6 +70,7 @@ jobs:
       DATE: ${{ needs.create_manifest.outputs.DATE }}
       FILE_NAME_HASH: ${{ needs.create_manifest.outputs.FILE_NAME_HASH }}
       FILE_NAME: ${{ needs.create_manifest.outputs.FILE_NAME }}
+      py_version: "3.14"
 
     runs-on: [blog-ephemeral-runners]
     container: ubuntu:26.04
@@ -81,7 +82,7 @@ jobs:
     steps:
       - name: install deps
         run: |
-          apt update && apt install -y tree curl git python3 python3.12-venv python3-pip bash 
+          apt update && apt install -y tree curl git "python${py_version}" "python${py_version}-venv" python3-pip 
 
       - name: install kubectl
         run: |
@@ -127,12 +128,7 @@ jobs:
           KUBE_CONFIG="$RUNNER_TEMP/.kube/config"
           chmod 0600 "$KUBE_CONFIG"
           echo "KUBE_CONFIG=$KUBE_CONFIG" >> "$GITHUB_ENV"
-
-      - name: diagnostics
-        run: | 
-          echo "Current contexts:"
-          kubectl --kubeconfig="$KUBE_CONFIG" get-contexts 
-
+      
       - name: showcast old pvc which will be backed up and deleted
         run: |
 
