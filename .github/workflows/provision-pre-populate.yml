@@ -7,7 +7,7 @@ jobs:
   create_manifest:
     name: create pvc on cluster
     runs-on: [blog-ephemeral-runners]
-    container: ubuntu:24.04
+    container: ubuntu:26.04
     defaults:
       run:
         shell: bash
@@ -72,7 +72,7 @@ jobs:
       FILE_NAME: ${{ needs.create_manifest.outputs.FILE_NAME }}
 
     runs-on: [blog-ephemeral-runners]
-    container: ubuntu:24.04
+    container: ubuntu:26.04
     needs: create_manifest
     defaults:
       run:
@@ -121,12 +121,12 @@ jobs:
 
       - name: create config
         run: |
+          # this workflow use least privileged service account 
           mkdir -p "$RUNNER_TEMP/.kube"
-          printf '%s' "${{ secrets.KUBE_CFG }}" | base64 -d > "$RUNNER_TEMP/.kube/config"
+          printf '%s' "${{ secrets.KUBE_CONFIG_PHP_PVC_UPDATE}}" | base64 -d > "$RUNNER_TEMP/.kube/config"
           KUBE_CONFIG="$RUNNER_TEMP/.kube/config"
-          echo "KUBE_CONFIG=$KUBE_CONFIG" >> "$GITHUB_ENV"
           chmod 0600 "$KUBE_CONFIG"
-          # i should add service extra service account to only deal with blog namespaceear
+          echo "KUBE_CONFIG=$KUBE_CONFIG" >> "$GITHUB_ENV"
 
       - name: diagnostics
         run: | 
