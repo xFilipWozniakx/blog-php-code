@@ -140,7 +140,6 @@ jobs:
           echo "Available deployments:"
           kubectl --kubeconfig="$KUBE_CONFIG" get deployments.apps -A
 
-
       - name: showcast old pvc which will be backed up and deleted
         run: |
 
