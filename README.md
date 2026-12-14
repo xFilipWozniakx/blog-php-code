@@ -40,7 +40,7 @@ php-pvc-prepare/      # Storage preparation and backup tooling
 
 ### TODO:
 - [x] create dev pod to work on php code 
-- [ ] migrate db from sqlite3 into cnpg
+- [x] migrate db from sqlite3 into cnpg
 - [ ] Implement a script to restore the application from an encrypted backup.
 - [ ] Build a dedicated runner image for this repository's Scale Set.
 - [ ] Update workflows to support automatic execution on push.
@@ -49,7 +49,7 @@ php-pvc-prepare/      # Storage preparation and backup tooling
 - [ ] Introduce configurable image versions instead of relying on imagePullPolicy: Always.
 
 - [ ] solve cleaning directories which are left over after deleting pvc from cluster
-  - [ x ] solution for now
+  - [x] solution for now
 
 ```bash
   find . -regextype posix-extended -type d ! -regex './pvc-[a-zA-Z0-9]{8}-[a-zA-Z0-9]{4}-[a-zA-Z0-9]{4}-[a-zA-Z0-9]{4}-[a-zA-Z0-9]{12}_blog_php-code-pvc-current' -regex './pvc-[a-zA-Z0-9]{8}-[a-zA-Z0-9]{4}-[a-zA-Z0-9]{4}-[a-zA-Z0-9]{4}-[a-zA-Z0-9]{12}_blog_php-code-pvc-[a-zA-Z0-9]{7}' -execdir rm -rf {} \;
