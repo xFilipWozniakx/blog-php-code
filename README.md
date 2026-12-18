@@ -48,7 +48,7 @@ php-pvc-prepare/      # Storage preparation and backup tooling
 - [ ] Implement backup rotation to manage storage usage.
 - [ ] Introduce configurable image versions instead of relying on imagePullPolicy: Always.
 
-- [ ] solve cleaning directories which are left over after deleting pvc from cluster
+- [ ] solve cleaning directories which are left over after deleting pv from cluster
   - [x] solution for now
 
 ```bash
